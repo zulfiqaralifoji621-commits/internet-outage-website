@@ -31,6 +31,47 @@ st.markdown("""
     border: 1px solid #d8e8fa;
 }
 .hero h1 {
+# ---------------- PREDICTION HISTORY ----------------
+
+if "prediction_history" not in st.session_state:
+    st.session_state.prediction_history = []
+
+if submitted:
+    history_record = {
+        "Time": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "Ping (ms)": ping,
+        "Signal (dBm)": signal,
+        "Packet Loss (%)": packet_loss,
+        "Prediction": (
+            "Outage Warning" if prediction == 1
+            else "Normal Connection"
+        )
+    }
+
+    st.session_state.prediction_history.append(history_record)
+
+st.divider()
+
+st.subheader("📜 Prediction History")
+
+if st.session_state.prediction_history:
+    history_df = pd.DataFrame(
+        st.session_state.prediction_history
+    )
+
+    st.dataframe(
+        history_df,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    if st.button("🗑️ Clear History"):
+        st.session_state.prediction_history = []
+        st.rerun()
+
+else:
+    st.info("No prediction history available yet. Run your first prediction!")
+
     color: #123d70;
     font-size: 38px;
 }
