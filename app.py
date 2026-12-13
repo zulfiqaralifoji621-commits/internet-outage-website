@@ -9,12 +9,18 @@ st.set_page_config(
     layout="wide"
 )
 
+# Load ML Model
 @st.cache_resource
 def load_model():
     return joblib.load("internet_outage_model.pkl")
 
 model = load_model()
 
+# Initialize Prediction History
+if "prediction_history" not in st.session_state:
+    st.session_state.prediction_history = []
+
+# CSS Design
 st.markdown("""
 <style>
 .stApp {
@@ -31,47 +37,6 @@ st.markdown("""
     border: 1px solid #d8e8fa;
 }
 .hero h1 {
-# ---------------- PREDICTION HISTORY ----------------
-
-if "prediction_history" not in st.session_state:
-    st.session_state.prediction_history = []
-
-if submitted:
-    history_record = {
-        "Time": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "Ping (ms)": ping,
-        "Signal (dBm)": signal,
-        "Packet Loss (%)": packet_loss,
-        "Prediction": (
-            "Outage Warning" if prediction == 1
-            else "Normal Connection"
-        )
-    }
-
-    st.session_state.prediction_history.append(history_record)
-
-st.divider()
-
-st.subheader("📜 Prediction History")
-
-if st.session_state.prediction_history:
-    history_df = pd.DataFrame(
-        st.session_state.prediction_history
-    )
-
-    st.dataframe(
-        history_df,
-        use_container_width=True,
-        hide_index=True
-    )
-
-    if st.button("🗑️ Clear History"):
-        st.session_state.prediction_history = []
-        st.rerun()
-
-else:
-    st.info("No prediction history available yet. Run your first prediction!")
-
     color: #123d70;
     font-size: 38px;
 }
@@ -100,6 +65,7 @@ else:
 </style>
 """, unsafe_allow_html=True)
 
+# Header
 st.markdown("""
 <div class="hero">
 <h1>🌐 NetGuard AI</h1>
@@ -108,6 +74,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
+# System Overview
 st.subheader("📊 System Overview")
 
 col1, col2, col3 = st.columns(3)
@@ -136,6 +103,7 @@ with col3:
     </div>
     """, unsafe_allow_html=True)
 
+# Internet Test
 st.write("")
 st.subheader("🛠️ Internet Connection Test")
 
@@ -171,6 +139,7 @@ with st.form("prediction_form"):
         "🔍 Predict Internet Status"
     )
 
+# Prediction
 if submitted:
 
     input_data = pd.DataFrame(
@@ -184,18 +153,25 @@ if submitted:
 
     prediction = model.predict(input_data)[0]
 
-    st.subheader("📋 Prediction Result")
-
     if prediction == 1:
-        st.error(
-            "⚠️ Warning! Internet Outage may happen."
-        )
+        result = "Outage Warning"
+        st.error("⚠️ Warning! Internet Outage may happen.")
     else:
-        st.success(
-            "✅ Internet connection appears normal."
-        )
+        result = "Normal Connection"
+        st.success("✅ Internet connection appears normal.")
 
-    st.subheader("Your Entered Test Values")
+    # Save History
+    history_record = {
+        "Time": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "Ping (ms)": ping,
+        "Signal (dBm)": signal,
+        "Packet Loss (%)": packet_loss,
+        "Prediction": result
+    }
+
+    st.session_state.prediction_history.append(history_record)
+
+    st.subheader("📋 Your Entered Test Values")
 
     c1, c2, c3 = st.columns(3)
 
@@ -203,6 +179,45 @@ if submitted:
     c2.metric("Signal", f"{signal:g} dBm")
     c3.metric("Packet Loss", f"{packet_loss:g}%")
 
+# Prediction History
+st.divider()
+
+st.subheader("📜 Prediction History")
+
+if st.session_state.prediction_history:
+
+    history_df = pd.DataFrame(
+        st.session_state.prediction_history
+    )
+
+    st.dataframe(
+        history_df,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    # Download History
+    csv_data = history_df.to_csv(index=False).encode("utf-8")
+
+    st.download_button(
+        label="📥 Download History (CSV)",
+        data=csv_data,
+        file_name="netguard_prediction_history.csv",
+        mime="text/csv"
+    )
+
+    # Clear History
+    if st.button("🗑️ Clear History"):
+        st.session_state.prediction_history = []
+        st.rerun()
+
+else:
+    st.info(
+        "No prediction history available yet. "
+        "Run your first prediction!"
+    )
+
+# How It Works
 st.divider()
 
 st.subheader("💡 How Does It Work?")
@@ -212,8 +227,10 @@ st.markdown("""
 2. The system receives Ping, Signal Strength and Packet Loss.
 3. The trained Random Forest model analyzes these values.
 4. The website displays the prediction result.
+5. Every prediction is added to the History section.
 """)
 
+# About Project
 with st.expander("ℹ️ About This Project"):
     st.write("""
     NetGuard AI is an academic machine learning project
@@ -224,6 +241,7 @@ with st.expander("ℹ️ About This Project"):
     does not directly monitor a real router.
     """)
 
+# Technologies
 with st.expander("⚙️ Technologies Used"):
     st.write("""
     - Python
